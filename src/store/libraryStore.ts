@@ -4,10 +4,12 @@ import {
   DEFAULT_SETTINGS,
   deleteFolder,
   deletePlaylist as dbDeletePlaylist,
+  deleteTracksBatch,
   getAllFolders,
   getAllPlaylists,
   getAllTracks,
   getSettings,
+  pruneUnusedArtwork,
   saveFolder,
   savePlaylist,
   saveSettings,
@@ -60,6 +62,7 @@ interface LibraryState {
   rescanFolder: (folderId: string) => Promise<void>;
   rescanAllFolders: () => Promise<void>;
   removeFolder: (folderId: string) => Promise<void>;
+  deleteTrack: (trackId: string) => Promise<void>;
   pauseScan: () => void;
   resumeScan: () => void;
   cancelScan: () => void;
@@ -410,6 +413,46 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     set({ folders, tracks });
     await get().refreshPermissions();
     useUIStore.getState().pushToast(`Removed folder "${folder.name}".`, 'info');
+  },
+
+  deleteTrack: async (trackId: string) => {
+    const target = get().tracks.find((t) => t.id === trackId);
+    if (!target) return;
+
+    await deleteTracksBatch([trackId]);
+    await pruneUnusedArtwork();
+
+    // Update playlists that referenced this track
+    const updatedPlaylists: PlaylistRecord[] = [];
+    for (const pl of get().playlists) {
+      if (pl.trackIds.includes(trackId)) {
+        const nextPl = {
+          ...pl,
+          trackIds: pl.trackIds.filter((id) => id !== trackId),
+          updatedAt: Date.now(),
+        };
+        await savePlaylist(nextPl);
+        updatedPlaylists.push(nextPl);
+      } else {
+        updatedPlaylists.push(pl);
+      }
+    }
+
+    // Update parent folder track count
+    const folder = get().folders.find((f) => f.id === target.folderId);
+    if (folder) {
+      const nextCount = Math.max(0, folder.trackCount - 1);
+      await saveFolder({ ...folder, trackCount: nextCount });
+    }
+
+    const [folders, tracks] = await Promise.all([getAllFolders(), getAllTracks()]);
+    set({ folders, tracks, playlists: updatedPlaylists });
+
+    // Notify playerStore lazily to avoid circular import
+    const { usePlayerStore } = await import('./playerStore');
+    await usePlayerStore.getState().handleTrackDeleted(trackId);
+
+    useUIStore.getState().pushToast(`Deleted "${target.title}".`, 'info');
   },
 
   pauseScan: () => activeScanController?.pause(),

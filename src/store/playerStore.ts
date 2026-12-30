@@ -54,6 +54,7 @@ interface PlayerState {
   removeFromQueue: (index: number) => void;
   reorderQueue: (fromIndex: number, toIndex: number) => void;
   clearQueue: () => void;
+  handleTrackDeleted: (trackId: string) => Promise<void>;
 
   setEqEnabled: (enabled: boolean) => void;
   setEqPreset: (presetId: string) => void;
@@ -457,6 +458,48 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       set({ queue: [currentTrackId], originalQueue: [currentTrackId], queueIndex: 0 });
     } else {
       set({ queue: [], originalQueue: [], queueIndex: -1 });
+    }
+  },
+
+  handleTrackDeleted: async (trackId) => {
+    const { queue, originalQueue, currentTrackId, isPlaying } = get();
+    const nextQueue = queue.filter((id) => id !== trackId);
+    const nextOriginal = originalQueue.filter((id) => id !== trackId);
+
+    if (currentTrackId !== trackId) {
+      const nextIdx = currentTrackId ? nextQueue.indexOf(currentTrackId) : -1;
+      set({ queue: nextQueue, originalQueue: nextOriginal, queueIndex: nextIdx });
+      return;
+    }
+
+    if (nextQueue.length === 0) {
+      audioEngine.clear();
+      set({
+        currentTrackId: null,
+        queue: [],
+        originalQueue: [],
+        queueIndex: -1,
+        isPlaying: false,
+        currentTime: 0,
+        duration: 0,
+      });
+      void useLibraryStore.getState().updateSettings({ lastTrackId: null, lastPosition: 0 });
+      return;
+    }
+
+    const nextIdx = Math.min(Math.max(0, get().queueIndex), nextQueue.length - 1);
+    const nextId = nextQueue[nextIdx];
+    const nextTrack = useLibraryStore.getState().tracks.find((t) => t.id === nextId);
+    set({
+      currentTrackId: nextId,
+      queue: nextQueue,
+      originalQueue: nextOriginal,
+      queueIndex: nextIdx,
+      currentTime: 0,
+      duration: nextTrack?.duration ?? 0,
+    });
+    if (nextTrack) {
+      await audioEngine.loadTrack(nextTrack, { autoplay: isPlaying, startPosition: 0 });
     }
   },
 

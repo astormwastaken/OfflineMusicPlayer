@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import {
   AudioLines,
   Heart,
@@ -53,6 +54,7 @@ export function PlayerBar() {
   const settings = useLibraryStore((s) => s.settings);
 
   const currentTrack = currentTrackId ? tracks.find((t) => t.id === currentTrackId) : null;
+  const swipeStartX = useRef<number | null>(null);
   const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
   const bufferedPct = duration > 0 ? Math.min(100, (buffered / duration) * 100) : 0;
   const displayVol = muted ? 0 : volume;
@@ -64,7 +66,23 @@ export function PlayerBar() {
   };
 
   return (
-    <footer className="relative z-20 border-t border-zinc-800/80 bg-[#0d1016]/95 backdrop-blur-xl px-3 md:px-5 py-2 md:py-2.5 shrink-0">
+    <footer
+      onTouchStart={(e) => {
+        if ((e.target as HTMLElement).closest('input[type="range"]')) return;
+        swipeStartX.current = e.touches[0].clientX;
+      }}
+      onTouchEnd={(e) => {
+        if (swipeStartX.current === null || window.innerWidth >= 768) return;
+        const dx = e.changedTouches[0].clientX - swipeStartX.current;
+        swipeStartX.current = null;
+        if (dx < -55) {
+          void next(false);
+        } else if (dx > 55) {
+          void previous();
+        }
+      }}
+      className="relative z-20 border-t border-zinc-800/80 bg-[#0d1016]/95 backdrop-blur-xl px-3 md:px-5 py-2 md:py-2.5 shrink-0"
+    >
       {/* Slim Top Progress Indicator on Mobile */}
       <div className="md:hidden absolute top-0 left-0 right-0 h-[2px] bg-zinc-800/80">
         <div

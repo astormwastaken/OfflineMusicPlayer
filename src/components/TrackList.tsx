@@ -7,7 +7,6 @@ import {
   ListEnd,
   ListPlus,
   MoreHorizontal,
-  Pause,
   Play,
   Trash2,
 } from 'lucide-react';
@@ -45,6 +44,7 @@ export function TrackList({
   const addToQueueEnd = usePlayerStore((s) => s.addToQueueEnd);
 
   const toggleFavorite = useLibraryStore((s) => s.toggleFavorite);
+  const deleteTrack = useLibraryStore((s) => s.deleteTrack);
   const playlists = useLibraryStore((s) => s.playlists);
   const addTrackToPlaylist = useLibraryStore((s) => s.addTrackToPlaylist);
   const removeTrackFromPlaylist = useLibraryStore((s) => s.removeTrackFromPlaylist);
@@ -184,7 +184,11 @@ export function TrackList({
                   aria-label={isActive && isPlaying ? 'Pause' : `Play ${track.title}`}
                 >
                   {isActive && isPlaying ? (
-                    <Pause className="w-3.5 h-3.5 text-emerald-400 fill-emerald-400" />
+                    <span className="flex items-end gap-[2px] h-3.5" aria-hidden="true">
+                      <span className="eq-bar w-[2.5px] rounded-full bg-emerald-400" />
+                      <span className="eq-bar eq-bar-2 w-[2.5px] rounded-full bg-emerald-400" />
+                      <span className="eq-bar eq-bar-3 w-[2.5px] rounded-full bg-emerald-400" />
+                    </span>
                   ) : isActive ? (
                     <Play className="w-3.5 h-3.5 text-emerald-400 fill-emerald-400" />
                   ) : (
@@ -314,13 +318,27 @@ export function TrackList({
                               void removeTrackFromPlaylist(playlistId, track.id);
                               setOpenMenuId(null);
                             }}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-rose-300 hover:bg-rose-500/15 cursor-pointer"
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-zinc-300 hover:bg-zinc-800 cursor-pointer"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-3.5 h-3.5 text-amber-400" />
                             Remove from Playlist
                           </button>
                         </>
                       )}
+
+                      <div className="my-1 border-t border-zinc-800" />
+                      <button
+                        onClick={() => {
+                          setOpenMenuId(null);
+                          if (window.confirm(`Delete "${track.title}" from your library?`)) {
+                            void deleteTrack(track.id);
+                          }
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-rose-300 hover:bg-rose-500/15 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Delete Track
+                      </button>
                     </div>
                   )}
                 </div>

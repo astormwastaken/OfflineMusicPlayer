@@ -138,3 +138,73 @@ input[type="range"].sc-range-lg::-webkit-slider-thumb {
 .animate-slide-up {
   animation: sc-slide-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
+
+@keyframes sc-slide-in-right {
+  from {
+    transform: translateX(100%);
+    opacity: 0.85;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-slide-in-right {
+  animation: sc-slide-in-right 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes sc-fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: sc-fade-in-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes sc-scale-in {
+  from {
+    opacity: 0.65;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-scale-in {
+  animation: sc-scale-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Playing equalizer bars indicator */
+@keyframes sc-eq-bounce {
+  0%, 100% {
+    height: 30%;
+  }
+  50% {
+    height: 100%;
+  }
+}
+
+.eq-bar {
+  height: 50%;
+  animation: sc-eq-bounce 0.75s ease-in-out infinite;
+}
+
+.eq-bar-2 {
+  animation-delay: 0.18s;
+  animation-duration: 0.62s;
+}
+
+.eq-bar-3 {
+  animation-delay: 0.35s;
+  animation-duration: 0.84s;
+}

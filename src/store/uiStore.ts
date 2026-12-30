@@ -20,6 +20,7 @@ interface UIState {
   sortDirection: SortDirection;
   albumViewMode: AlbumViewMode;
   queueOpen: boolean;
+  queueReturnToNowPlaying: boolean;
   visualizerOpen: boolean;
   eqOpen: boolean;
   nowPlayingOpen: boolean;
@@ -36,6 +37,8 @@ interface UIState {
   setSort: (field: SortField, direction?: SortDirection) => void;
   setAlbumViewMode: (mode: AlbumViewMode) => void;
   setQueueOpen: (open: boolean) => void;
+  openQueueFromNowPlaying: () => void;
+  closeQueue: () => void;
   toggleQueue: () => void;
   setVisualizerOpen: (open: boolean) => void;
   toggleVisualizer: () => void;
@@ -58,6 +61,7 @@ export const useUIStore = create<UIState>((set, get) => ({
   sortDirection: DEFAULT_SETTINGS.sortDirection,
   albumViewMode: DEFAULT_SETTINGS.albumViewMode,
   queueOpen: false,
+  queueReturnToNowPlaying: false,
   visualizerOpen: DEFAULT_SETTINGS.visualizerEnabled,
   eqOpen: false,
   nowPlayingOpen: false,
@@ -100,8 +104,18 @@ export const useUIStore = create<UIState>((set, get) => ({
   },
 
   setAlbumViewMode: (mode) => set({ albumViewMode: mode }),
-  setQueueOpen: (open) => set({ queueOpen: open }),
-  toggleQueue: () => set((s) => ({ queueOpen: !s.queueOpen })),
+  setQueueOpen: (open) => set({ queueOpen: open, queueReturnToNowPlaying: false }),
+  openQueueFromNowPlaying: () =>
+    set({ nowPlayingOpen: false, queueOpen: true, queueReturnToNowPlaying: true }),
+  closeQueue: () => {
+    const returnToNP = get().queueReturnToNowPlaying;
+    set({
+      queueOpen: false,
+      queueReturnToNowPlaying: false,
+      ...(returnToNP ? { nowPlayingOpen: true } : {}),
+    });
+  },
+  toggleQueue: () => set((s) => ({ queueOpen: !s.queueOpen, queueReturnToNowPlaying: false })),
   setVisualizerOpen: (open) => set({ visualizerOpen: open }),
   toggleVisualizer: () => set((s) => ({ visualizerOpen: !s.visualizerOpen })),
   setEqOpen: (open) => set({ eqOpen: open }),

@@ -34,7 +34,7 @@ class AudioEngine {
   private webAudioEffectsEnabled = !isIOSSafari();
 
   constructor() {
-    this.audio = new HTMLAudioElement();
+    this.audio = document.createElement('audio');
     this.audio.preload = 'metadata';
     this.audio.setAttribute('playsinline', '');
     this.bindEvents();

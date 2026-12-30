@@ -34,7 +34,7 @@ export function TrackList({
   emptyLabel = 'No tracks match your filter.',
 }: TrackListProps) {
   const parentRef = useRef<HTMLDivElement | null>(null);
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [menuTrack, setMenuTrack] = useState<TrackRecord | null>(null);
 
   const currentTrackId = usePlayerStore((s) => s.currentTrackId);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
@@ -124,7 +124,7 @@ export function TrackList({
         ref={parentRef}
         className="flex-1 overflow-y-auto scroll-touch px-2 md:px-4"
         onScroll={() => {
-          if (openMenuId) setOpenMenuId(null);
+          if (menuTrack) setMenuTrack(null);
         }}
       >
         <div
@@ -137,7 +137,6 @@ export function TrackList({
           {rowVirtualizer.getVirtualItems().map((virtualRow) => {
             const track = tracks[virtualRow.index];
             const isActive = track.id === currentTrackId;
-            const isMenuOpen = openMenuId === track.id;
 
             return (
               <div
@@ -256,97 +255,146 @@ export function TrackList({
                   </button>
 
                   <button
-                    onClick={() => setOpenMenuId(isMenuOpen ? null : track.id)}
-                    className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700/70 hover:text-zinc-100 transition cursor-pointer"
+                    onClick={() => setMenuTrack(menuTrack?.id === track.id ? null : track)}
+                    className="rounded-lg p-2 text-zinc-400 hover:bg-zinc-700/70 hover:text-zinc-100 active:scale-95 transition cursor-pointer"
                     title="More actions"
+                    aria-label={`More actions for ${track.title}`}
                   >
                     <MoreHorizontal className="w-4 h-4" />
                   </button>
-
-                  {isMenuOpen && (
-                    <div
-                      className="absolute right-0 top-9 z-30 w-48 rounded-xl border border-zinc-700/80 bg-zinc-900 p-1.5 text-xs shadow-2xl"
-                      onMouseLeave={() => setOpenMenuId(null)}
-                    >
-                      <button
-                        onClick={() => {
-                          addToQueueNext(track.id);
-                          setOpenMenuId(null);
-                        }}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-zinc-200 hover:bg-zinc-800 cursor-pointer"
-                      >
-                        <ListPlus className="w-3.5 h-3.5 text-emerald-400" />
-                        Play Next
-                      </button>
-                      <button
-                        onClick={() => {
-                          addToQueueEnd(track.id);
-                          setOpenMenuId(null);
-                        }}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-zinc-200 hover:bg-zinc-800 cursor-pointer"
-                      >
-                        <ListEnd className="w-3.5 h-3.5 text-zinc-400" />
-                        Add to Queue
-                      </button>
-
-                      {playlists.length > 0 && (
-                        <>
-                          <div className="my-1 border-t border-zinc-800" />
-                          <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                            Add to Playlist
-                          </div>
-                          {playlists.map((pl) => (
-                            <button
-                              key={pl.id}
-                              onClick={() => {
-                                void addTrackToPlaylist(pl.id, track.id);
-                                setOpenMenuId(null);
-                              }}
-                              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-zinc-300 hover:bg-zinc-800 truncate cursor-pointer"
-                            >
-                              <span className="truncate">{pl.name}</span>
-                            </button>
-                          ))}
-                        </>
-                      )}
-
-                      {playlistId && (
-                        <>
-                          <div className="my-1 border-t border-zinc-800" />
-                          <button
-                            onClick={() => {
-                              void removeTrackFromPlaylist(playlistId, track.id);
-                              setOpenMenuId(null);
-                            }}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-zinc-300 hover:bg-zinc-800 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5 text-amber-400" />
-                            Remove from Playlist
-                          </button>
-                        </>
-                      )}
-
-                      <div className="my-1 border-t border-zinc-800" />
-                      <button
-                        onClick={() => {
-                          setOpenMenuId(null);
-                          if (window.confirm(`Delete "${track.title}" from your library?`)) {
-                            void deleteTrack(track.id);
-                          }
-                        }}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-rose-300 hover:bg-rose-500/15 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        Delete Track
-                      </button>
-                    </div>
-                  )}
                 </div>
               </div>
             );
           })}
         </div>
       </div>
+
+      {/* Track Actions Sheet / Menu (rendered outside virtualized rows to avoid stacking issues) */}
+      {menuTrack && (
+        <div
+          className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/65 backdrop-blur-xs p-0 md:p-4"
+          onClick={() => setMenuTrack(null)}
+        >
+          <div
+            className="w-full md:max-w-xs rounded-t-3xl md:rounded-2xl border border-zinc-700/80 bg-[#141822] shadow-2xl overflow-hidden animate-slide-up md:animate-scale-in pb-[calc(env(safe-area-inset-bottom,0px)+8px)] md:pb-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Track Header */}
+            <div className="flex items-center gap-3 border-b border-zinc-800 px-4 py-3.5">
+              <ArtworkImage hash={menuTrack.artworkHash} alt={menuTrack.album} size="sm" />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-semibold text-zinc-100">
+                  {menuTrack.title}
+                </div>
+                <div className="truncate text-xs text-zinc-400">
+                  {menuTrack.artist} • {menuTrack.album}
+                </div>
+              </div>
+            </div>
+
+            <div className="p-2 space-y-0.5 text-sm md:text-xs">
+              <button
+                onClick={() => {
+                  addToQueueNext(menuTrack.id);
+                  setMenuTrack(null);
+                }}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-3 md:py-2.5 text-zinc-100 hover:bg-zinc-800 active:bg-zinc-800 transition cursor-pointer"
+              >
+                <ListPlus className="w-4 h-4 text-emerald-400 shrink-0" />
+                Play Next
+              </button>
+
+              <button
+                onClick={() => {
+                  addToQueueEnd(menuTrack.id);
+                  setMenuTrack(null);
+                }}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-3 md:py-2.5 text-zinc-100 hover:bg-zinc-800 active:bg-zinc-800 transition cursor-pointer"
+              >
+                <ListEnd className="w-4 h-4 text-zinc-400 shrink-0" />
+                Add to Queue
+              </button>
+
+              <button
+                onClick={() => {
+                  void toggleFavorite(menuTrack.id);
+                  setMenuTrack(null);
+                }}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-3 md:py-2.5 text-zinc-100 hover:bg-zinc-800 active:bg-zinc-800 transition cursor-pointer"
+              >
+                <Heart
+                  className={cn(
+                    'w-4 h-4 shrink-0',
+                    menuTrack.isFavorite ? 'text-rose-400 fill-rose-400' : 'text-zinc-400'
+                  )}
+                />
+                {menuTrack.isFavorite ? 'Remove from Favorites' : 'Add to Favorites'}
+              </button>
+
+              {playlists.length > 0 && (
+                <>
+                  <div className="my-1.5 border-t border-zinc-800" />
+                  <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                    Add to Playlist
+                  </div>
+                  <div className="max-h-36 overflow-y-auto scroll-touch space-y-0.5">
+                    {playlists.map((pl) => (
+                      <button
+                        key={pl.id}
+                        onClick={() => {
+                          void addTrackToPlaylist(pl.id, menuTrack.id);
+                          setMenuTrack(null);
+                        }}
+                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 md:py-2 text-zinc-200 hover:bg-zinc-800 active:bg-zinc-800 truncate cursor-pointer"
+                      >
+                        <span className="truncate">{pl.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {playlistId && (
+                <>
+                  <div className="my-1.5 border-t border-zinc-800" />
+                  <button
+                    onClick={() => {
+                      void removeTrackFromPlaylist(playlistId, menuTrack.id);
+                      setMenuTrack(null);
+                    }}
+                    className="flex w-full items-center gap-3 rounded-xl px-3 py-3 md:py-2.5 text-amber-300 hover:bg-amber-500/10 cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4 shrink-0" />
+                    Remove from Playlist
+                  </button>
+                </>
+              )}
+
+              <div className="my-1.5 border-t border-zinc-800" />
+              <button
+                onClick={() => {
+                  const target = menuTrack;
+                  setMenuTrack(null);
+                  if (window.confirm(`Delete "${target.title}" from your library?`)) {
+                    void deleteTrack(target.id);
+                  }
+                }}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-3 md:py-2.5 text-rose-300 hover:bg-rose-500/15 active:bg-rose-500/20 cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4 shrink-0" />
+                Delete Track
+              </button>
+
+              <button
+                onClick={() => setMenuTrack(null)}
+                className="md:hidden mt-1 w-full rounded-xl bg-zinc-800/90 py-3 text-center text-sm font-semibold text-zinc-200 active:bg-zinc-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

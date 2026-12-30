@@ -32,6 +32,7 @@ export const DEFAULT_SETTINGS: SettingsRecord = {
   eqGains: [0, 0, 0, 0, 0],
   sortField: 'title',
   sortDirection: 'asc',
+  customTrackOrder: [],
   albumViewMode: 'grid',
   autoRescanOnReconnect: false,
   autoRescanOnFocus: false,

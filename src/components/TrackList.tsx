@@ -22,6 +22,7 @@ interface TrackListProps {
   sortDirection?: 'asc' | 'desc';
   onSort?: (field: SortField) => void;
   playlistId?: string;
+  customReorderEnabled?: boolean;
   emptyLabel?: string;
 }
 
@@ -31,6 +32,7 @@ export function TrackList({
   sortDirection,
   onSort,
   playlistId,
+  customReorderEnabled = false,
   emptyLabel = 'No tracks match your filter.',
 }: TrackListProps) {
   const parentRef = useRef<HTMLDivElement | null>(null);
@@ -48,6 +50,10 @@ export function TrackList({
   const playlists = useLibraryStore((s) => s.playlists);
   const addTrackToPlaylist = useLibraryStore((s) => s.addTrackToPlaylist);
   const removeTrackFromPlaylist = useLibraryStore((s) => s.removeTrackFromPlaylist);
+  const moveTrackInPlaylist = useLibraryStore((s) => s.moveTrackInPlaylist);
+  const moveTrackInCustomOrder = useLibraryStore((s) => s.moveTrackInCustomOrder);
+
+  const showReorderButtons = customReorderEnabled || Boolean(playlistId);
 
   const rowVirtualizer = useVirtualizer({
     count: tracks.length,
@@ -240,14 +246,64 @@ export function TrackList({
                 </div>
 
                 {/* Actions */}
-                <div className="relative flex items-center justify-end gap-1">
+                <div className="relative flex items-center justify-end gap-0.5">
+                  {showReorderButtons && (
+                    <div className="flex items-center gap-0.5 mr-0.5">
+                      <button
+                        onClick={() => {
+                          if (playlistId) {
+                            void moveTrackInPlaylist(
+                              playlistId,
+                              virtualRow.index,
+                              virtualRow.index - 1
+                            );
+                          } else {
+                            void moveTrackInCustomOrder(
+                              contextQueueIds,
+                              virtualRow.index,
+                              virtualRow.index - 1
+                            );
+                          }
+                        }}
+                        disabled={virtualRow.index === 0}
+                        className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-700/70 hover:text-zinc-100 disabled:opacity-25 cursor-pointer"
+                        aria-label="Move up"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (playlistId) {
+                            void moveTrackInPlaylist(
+                              playlistId,
+                              virtualRow.index,
+                              virtualRow.index + 1
+                            );
+                          } else {
+                            void moveTrackInCustomOrder(
+                              contextQueueIds,
+                              virtualRow.index,
+                              virtualRow.index + 1
+                            );
+                          }
+                        }}
+                        disabled={virtualRow.index === tracks.length - 1}
+                        className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-700/70 hover:text-zinc-100 disabled:opacity-25 cursor-pointer"
+                        aria-label="Move down"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+
                   <button
                     onClick={() => void toggleFavorite(track.id)}
                     className={cn(
                       'rounded p-1.5 transition cursor-pointer',
                       track.isFavorite
                         ? 'text-rose-400'
-                        : 'text-zinc-500 opacity-0 group-hover:opacity-100 hover:text-zinc-200'
+                        : 'text-zinc-500 opacity-0 group-hover:opacity-100 hover:text-zinc-200',
+                      showReorderButtons && 'hidden sm:inline-flex'
                     )}
                     title={track.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
                   >

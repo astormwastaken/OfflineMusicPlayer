@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowUpDown,
   LayoutGrid,
   List,
   Play,
@@ -20,6 +21,7 @@ import { PlayerBar } from './components/PlayerBar';
 import { QueueDrawer } from './components/QueueDrawer';
 import { SettingsView } from './components/SettingsView';
 import { Sidebar } from './components/Sidebar';
+import { SortSheet } from './components/SortSheet';
 import { ToastContainer } from './components/ToastContainer';
 import { TrackList } from './components/TrackList';
 import { Visualizer } from './components/Visualizer';
@@ -30,7 +32,22 @@ import { useUIStore } from './store/uiStore';
 import { AlbumSummary, ArtistSummary, GenreSummary, SortField, TrackRecord } from './types';
 import { cn, formatTime } from './utils';
 
-function sortTracks(tracks: TrackRecord[], field: SortField, dir: 'asc' | 'desc'): TrackRecord[] {
+function sortTracks(
+  tracks: TrackRecord[],
+  field: SortField,
+  dir: 'asc' | 'desc',
+  customOrder: string[] = []
+): TrackRecord[] {
+  if (field === 'custom') {
+    const rank = new Map(customOrder.map((id, idx) => [id, idx]));
+    return [...tracks].sort((a, b) => {
+      const ra = rank.get(a.id) ?? Number.MAX_SAFE_INTEGER;
+      const rb = rank.get(b.id) ?? Number.MAX_SAFE_INTEGER;
+      if (ra !== rb) return ra - rb;
+      return a.dateAdded - b.dateAdded;
+    });
+  }
+
   const mult = dir === 'asc' ? 1 : -1;
   return [...tracks].sort((a, b) => {
     switch (field) {
@@ -46,6 +63,8 @@ function sortTracks(tracks: TrackRecord[], field: SortField, dir: 'asc' | 'desc'
         return ((a.year ?? 0) - (b.year ?? 0)) * mult;
       case 'dateAdded':
         return (a.dateAdded - b.dateAdded) * mult;
+      case 'created':
+        return ((a.lastModified || a.dateAdded) - (b.lastModified || b.dateAdded)) * mult;
       default:
         return 0;
     }
@@ -56,6 +75,7 @@ export function App() {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const quickImportRef = useRef<HTMLInputElement | null>(null);
   const [libraryHubOpen, setLibraryHubOpen] = useState(false);
+  const [sortOpen, setSortOpen] = useState(false);
   useKeyboardShortcuts(searchInputRef);
 
   const initialized = useLibraryStore((s) => s.initialized);
@@ -137,8 +157,8 @@ export function App() {
   }, [tracks, debouncedSearch]);
 
   const sortedTracks = useMemo(
-    () => sortTracks(searchedTracks, sortField, sortDirection),
-    [searchedTracks, sortField, sortDirection]
+    () => sortTracks(searchedTracks, sortField, sortDirection, settings.customTrackOrder),
+    [searchedTracks, sortField, sortDirection, settings.customTrackOrder]
   );
 
   // Group Albums
@@ -175,8 +195,24 @@ export function App() {
           return (x.trackNumber ?? 999) - (y.trackNumber ?? 999);
         }),
       }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [searchedTracks]);
+      .sort((a, b) => {
+        const mult = sortDirection === 'asc' ? 1 : -1;
+        if (sortField === 'year') return ((a.year ?? 0) - (b.year ?? 0)) * mult;
+        if (sortField === 'dateAdded') {
+          const aAdded = Math.max(...a.tracks.map((t) => t.dateAdded));
+          const bAdded = Math.max(...b.tracks.map((t) => t.dateAdded));
+          return (aAdded - bAdded) * mult;
+        }
+        if (sortField === 'created') {
+          const aMod = Math.max(...a.tracks.map((t) => t.lastModified || t.dateAdded));
+          const bMod = Math.max(...b.tracks.map((t) => t.lastModified || t.dateAdded));
+          return (aMod - bMod) * mult;
+        }
+        if (sortField === 'artist') return a.artist.localeCompare(b.artist) * mult;
+        if (sortField === 'duration') return (a.totalDuration - b.totalDuration) * mult;
+        return a.name.localeCompare(b.name) * mult;
+      });
+  }, [searchedTracks, sortField, sortDirection]);
 
   // Group Artists
   const artists = useMemo<ArtistSummary[]>(() => {
@@ -248,8 +284,8 @@ export function App() {
       .sort((a, b) => a.path.localeCompare(b.path));
   }, [searchedTracks]);
 
-  const handleSort = (field: SortField) => {
-    setSort(field);
+  const handleSort = (field: SortField, direction?: 'asc' | 'desc') => {
+    setSort(field, direction);
     const next = useUIStore.getState();
     void updateSettings({ sortField: next.sortField, sortDirection: next.sortDirection });
   };
@@ -295,7 +331,10 @@ export function App() {
     headerSubtitle = `${displayedTracks.length} favorited tracks`;
   } else if (activeView === 'recent') {
     headerTitle = 'Recently Added';
-    displayedTracks = [...searchedTracks].sort((a, b) => b.dateAdded - a.dateAdded).slice(0, 150);
+    displayedTracks =
+      sortField === 'dateAdded' || sortField === 'created' || sortField === 'year' || sortField === 'title' || sortField === 'custom'
+        ? sortTracks(searchedTracks, sortField, sortDirection, settings.customTrackOrder).slice(0, 150)
+        : [...searchedTracks].sort((a, b) => b.dateAdded - a.dateAdded).slice(0, 150);
     headerSubtitle = `Latest ${displayedTracks.length} tracks`;
   } else if (activeView === 'playlist' && activePlaylist) {
     headerTitle = activePlaylist.name;
@@ -326,7 +365,7 @@ export function App() {
     if (activeArtist) {
       headerTitle = activeArtist.name;
       headerSubtitle = `${activeArtist.albumCount} albums • ${activeArtist.trackCount} tracks`;
-      displayedTracks = sortTracks(activeArtist.tracks, sortField, sortDirection);
+      displayedTracks = sortTracks(activeArtist.tracks, sortField, sortDirection, settings.customTrackOrder);
       onBack = () => openArtist(null);
     } else {
       headerTitle = 'Artists';
@@ -336,7 +375,7 @@ export function App() {
     if (activeGenre) {
       headerTitle = activeGenre.name;
       headerSubtitle = `${activeGenre.trackCount} tracks`;
-      displayedTracks = sortTracks(activeGenre.tracks, sortField, sortDirection);
+      displayedTracks = sortTracks(activeGenre.tracks, sortField, sortDirection, settings.customTrackOrder);
       onBack = () => openGenre(null);
     } else {
       headerTitle = 'Genres';
@@ -346,7 +385,7 @@ export function App() {
     if (activeFolderGroup) {
       headerTitle = activeFolderGroup.path;
       headerSubtitle = `${activeFolderGroup.trackCount} tracks`;
-      displayedTracks = sortTracks(activeFolderGroup.tracks, sortField, sortDirection);
+      displayedTracks = sortTracks(activeFolderGroup.tracks, sortField, sortDirection, settings.customTrackOrder);
       onBack = () => openFolderPath(null);
     } else {
       headerTitle = 'Folders';
@@ -423,6 +462,24 @@ export function App() {
                     </button>
                   )}
                 </div>
+              )}
+
+              {/* Sort Button (Tracks & Library Views) */}
+              {activeView !== 'settings' && !libraryHubOpen && tracks.length > 0 && (
+                <button
+                  onClick={() => setSortOpen(true)}
+                  className={cn(
+                    'flex h-9 w-9 sm:w-auto sm:px-2.5 items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/90 text-xs font-medium active:scale-95 transition cursor-pointer',
+                    sortField === 'custom'
+                      ? 'text-emerald-300 border-emerald-500/40'
+                      : 'text-zinc-300 hover:bg-zinc-800'
+                  )}
+                  title="Sort library"
+                  aria-label="Sort tracks"
+                >
+                  <ArrowUpDown className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="hidden sm:inline">Sort</span>
+                </button>
               )}
 
               {/* Quick Import Button on Mobile */}
@@ -512,8 +569,9 @@ export function App() {
               tracks={displayedTracks}
               sortField={sortField}
               sortDirection={sortDirection}
-              onSort={activeView === 'playlist' || activeView === 'recent' ? undefined : handleSort}
+              onSort={activeView === 'playlist' ? undefined : handleSort}
               playlistId={activeView === 'playlist' ? selectedPlaylistId ?? undefined : undefined}
+              customReorderEnabled={sortField === 'custom' && activeView !== 'playlist'}
               emptyLabel={
                 activeView === 'favorites'
                   ? 'No favorite tracks yet. Click the heart icon on any track.'
@@ -566,6 +624,16 @@ export function App() {
 
       {/* Equalizer Modal */}
       <EqModal />
+
+      {/* Sort Bottom Sheet / Modal */}
+      <SortSheet
+        open={sortOpen}
+        onClose={() => setSortOpen(false)}
+        sortField={sortField}
+        sortDirection={sortDirection}
+        onSelectSort={handleSort}
+        allowCustom={activeView !== 'playlist'}
+      />
 
       {/* Toast Notifications */}
       <ToastContainer />

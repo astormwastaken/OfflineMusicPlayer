@@ -75,6 +75,7 @@ interface LibraryState {
   addTrackToPlaylist: (playlistId: string, trackId: string) => Promise<void>;
   removeTrackFromPlaylist: (playlistId: string, trackId: string) => Promise<void>;
   moveTrackInPlaylist: (playlistId: string, fromIdx: number, toIdx: number) => Promise<void>;
+  moveTrackInCustomOrder: (visibleIds: string[], fromIdx: number, toIdx: number) => Promise<void>;
 
   updateSettings: (partial: Partial<SettingsRecord>) => Promise<void>;
   clearEverything: () => Promise<void>;
@@ -548,6 +549,41 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     set((s) => ({
       playlists: s.playlists.map((p) => (p.id === playlistId ? updated : p)),
     }));
+  },
+
+  moveTrackInCustomOrder: async (visibleIds: string[], fromIdx: number, toIdx: number) => {
+    if (
+      fromIdx === toIdx ||
+      fromIdx < 0 ||
+      toIdx < 0 ||
+      fromIdx >= visibleIds.length ||
+      toIdx >= visibleIds.length
+    ) {
+      return;
+    }
+
+    const nextOrder = [...visibleIds];
+    const [moved] = nextOrder.splice(fromIdx, 1);
+    nextOrder.splice(toIdx, 0, moved);
+
+    // Keep any tracks not currently visible (e.g., filtered out) at the end
+    const existing = get().settings.customTrackOrder ?? [];
+    const allIds = get().tracks.map((t) => t.id);
+    const seen = new Set(nextOrder);
+    for (const id of existing) {
+      if (!seen.has(id)) {
+        nextOrder.push(id);
+        seen.add(id);
+      }
+    }
+    for (const id of allIds) {
+      if (!seen.has(id)) {
+        nextOrder.push(id);
+        seen.add(id);
+      }
+    }
+
+    await get().updateSettings({ customTrackOrder: nextOrder });
   },
 
   updateSettings: async (partial) => {

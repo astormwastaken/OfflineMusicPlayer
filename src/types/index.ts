@@ -1,6 +1,14 @@
 export type RepeatMode = 'off' | 'all' | 'one';
 
-export type SortField = 'title' | 'artist' | 'album' | 'duration' | 'year' | 'dateAdded';
+export type SortField =
+  | 'title'
+  | 'artist'
+  | 'album'
+  | 'duration'
+  | 'year'
+  | 'dateAdded'
+  | 'created'
+  | 'custom';
 export type SortDirection = 'asc' | 'desc';
 export type AlbumViewMode = 'grid' | 'list';
 
@@ -110,6 +118,7 @@ export interface SettingsRecord {
   eqGains: number[];
   sortField: SortField;
   sortDirection: SortDirection;
+  customTrackOrder: string[];
   albumViewMode: AlbumViewMode;
   autoRescanOnReconnect: boolean;
   autoRescanOnFocus: boolean;
